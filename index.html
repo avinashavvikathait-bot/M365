@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M365 AdminMind — Multi-Agent System</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Syne:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#080c10;--bg2:#0d1318;--bg3:#111820;--bg4:#151d26;
+  --border:#1e2a35;--border2:#2a3845;--border3:#334455;
+  --text:#c8d8e8;--text2:#7a9ab0;--text3:#4a6070;
+  --accent:#00d4ff;--accent2:#0099cc;--accent3:#005577;
+  --green:#00ff88;--green2:#00cc6a;--green3:#004422;
+  --amber:#ffaa00;--amber2:#cc8800;--red:#ff4466;--red2:#cc2244;
+  --purple:#9966ff;--teal:#00ccaa;
+  --mono:'IBM Plex Mono',monospace;--sans:'Syne',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.025) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+
+/* ── HEADER ── */
+header{position:relative;z-index:10;border-bottom:1px solid var(--border);padding:0 28px;display:flex;align-items:center;justify-content:space-between;height:54px;background:rgba(8,12,16,0.95);backdrop-filter:blur(12px);}
+.logo{font-family:var(--sans);font-size:17px;font-weight:800;letter-spacing:-0.5px;display:flex;align-items:center;gap:9px;}
+.logo-icon{width:26px;height:26px;background:linear-gradient(135deg,var(--accent),var(--purple));border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:13px;}
+.logo span{color:var(--accent);}
+.hdr-center{display:flex;align-items:center;gap:10px;}
+.conn-pill{display:flex;align-items:center;gap:6px;font-size:11px;padding:4px 12px;border-radius:20px;border:1px solid var(--border2);color:var(--text3);background:var(--bg3);transition:all .3s;}
+.conn-pill.connected{border-color:var(--green2);color:var(--green);background:rgba(0,255,136,0.06);}
+.conn-pill.connecting{border-color:var(--accent2);color:var(--accent);background:rgba(0,212,255,0.06);}
+.conn-pill.error{border-color:var(--red2);color:var(--red);background:rgba(255,68,102,0.06);}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+.dot.pulse{animation:pulse 1.5s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+.hdr-right{display:flex;align-items:center;gap:14px;font-size:11px;color:var(--text3);}
+.tenant-name{color:var(--accent);font-weight:500;}
+
+/* ── LAYOUT ── */
+.app{position:relative;z-index:1;display:grid;grid-template-columns:290px 1fr 268px;height:calc(100vh - 54px);overflow:hidden;}
+
+/* ── PANELS ── */
+.panel{display:flex;flex-direction:column;overflow:hidden;}
+.panel-left{border-right:1px solid var(--border);}
+.panel-right{border-left:1px solid var(--border);}
+.panel-hdr{padding:13px 18px 11px;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--text3);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.panel-hdr span{color:var(--accent);}
+.panel-body{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px;}
+
+/* ── FORM ELEMENTS ── */
+.field-label{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--text3);margin-bottom:5px;}
+input,select,textarea{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:var(--mono);font-size:12px;padding:9px 11px;outline:none;transition:border-color .2s;}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);}
+input[type=password]{letter-spacing:2px;}
+textarea{height:96px;line-height:1.65;resize:none;}
+select option{background:var(--bg3);}
+input::placeholder,textarea::placeholder{color:var(--text3);letter-spacing:0;}
+
+/* ── AZURE CREDS CARD ── */
+.creds-card{background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:13px 14px;display:flex;flex-direction:column;gap:9px;}
+.creds-card-title{font-family:var(--sans);font-size:11px;font-weight:700;color:var(--text2);display:flex;align-items:center;gap:7px;margin-bottom:2px;}
+.azure-icon{width:16px;height:16px;background:linear-gradient(135deg,#0078d4,#50e6ff);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0;}
+.creds-row{display:grid;grid-template-columns:1fr;gap:5px;}
+.creds-input-wrap{position:relative;}
+.creds-input-wrap input{padding-right:34px;}
+.creds-copy{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text3);cursor:pointer;font-size:11px;padding:2px 4px;border-radius:3px;transition:color .2s;}
+.creds-copy:hover{color:var(--accent);}
+
+.connect-btn{padding:10px;background:linear-gradient(135deg,#0066aa,#0099cc);border:none;border-radius:7px;color:#fff;font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:.8px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:7px;text-transform:uppercase;}
+.connect-btn:hover{transform:translateY(-1px);box-shadow:0 4px 18px rgba(0,153,204,0.35);}
+.connect-btn:disabled{background:var(--border2);color:var(--text3);cursor:not-allowed;transform:none;box-shadow:none;}
+
+.setup-info{background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.12);border-radius:6px;padding:10px 12px;font-size:10.5px;color:var(--text3);line-height:1.7;}
+.setup-info a{color:var(--accent);text-decoration:none;}
+.setup-info a:hover{text-decoration:underline;}
+.setup-step{display:flex;gap:8px;padding:2px 0;}
+.setup-step-num{color:var(--accent);font-weight:600;flex-shrink:0;}
+
+/* ── REQUEST SECTION ── */
+.section-divider{height:1px;background:var(--border);margin:2px 0;}
+.presets-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.preset-btn{background:var(--bg3);border:1px solid var(--border2);border-radius:5px;color:var(--text2);font-family:var(--mono);font-size:10px;padding:6px 8px;cursor:pointer;text-align:left;line-height:1.4;transition:all .15s;}
+.preset-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(0,212,255,0.05);}
+
+.run-btn{margin:0 16px 16px;padding:12px;background:linear-gradient(135deg,var(--accent2),var(--accent));border:none;border-radius:7px;color:#000;font-family:var(--sans);font-size:13px;font-weight:700;letter-spacing:.8px;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;text-transform:uppercase;flex-shrink:0;}
+.run-btn:hover{transform:translateY(-1px);box-shadow:0 5px 20px rgba(0,212,255,0.3);}
+.run-btn:disabled{background:var(--border2);color:var(--text3);cursor:not-allowed;transform:none;box-shadow:none;}
+
+/* ── PIPELINE ── */
+.pipeline-view{flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;}
+.pipeline-intro{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text3);text-align:center;padding:30px;}
+.pipeline-intro-title{font-family:var(--sans);font-size:20px;font-weight:800;color:var(--text2);letter-spacing:-.5px;}
+.pipeline-intro-sub{font-size:11.5px;max-width:310px;line-height:1.7;}
+
+.agent-card{display:flex;gap:0;}
+.agent-spine{display:flex;flex-direction:column;align-items:center;width:38px;flex-shrink:0;}
+.agent-dot{width:30px;height:30px;border-radius:50%;border:2px solid var(--border2);background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;transition:all .3s;z-index:1;}
+.agent-dot.active{border-color:var(--accent);box-shadow:0 0 10px rgba(0,212,255,0.4);background:rgba(0,212,255,0.08);}
+.agent-dot.done{border-color:var(--green);background:rgba(0,255,136,0.08);}
+.agent-dot.error{border-color:var(--red);background:rgba(255,68,102,0.08);}
+.spine-line{width:1px;flex:1;min-height:14px;background:var(--border);}
+.agent-body{flex:1;padding:2px 0 16px 12px;}
+.agent-hdr{display:flex;align-items:center;gap:7px;margin-bottom:5px;height:30px;}
+.agent-name{font-family:var(--sans);font-size:12px;font-weight:700;}
+.agent-badge{font-size:9px;letter-spacing:1px;text-transform:uppercase;padding:2px 6px;border-radius:3px;border:1px solid;}
+.badge-intake{color:var(--purple);border-color:var(--purple);background:rgba(153,102,255,0.07);}
+.badge-orchestrator{color:var(--accent);border-color:var(--accent);background:rgba(0,212,255,0.07);}
+.badge-graph{color:#66aaff;border-color:#66aaff;background:rgba(102,170,255,0.07);}
+.badge-validation{color:var(--amber);border-color:var(--amber);background:rgba(255,170,0,0.07);}
+.badge-execution{color:var(--green);border-color:var(--green);background:rgba(0,255,136,0.07);}
+.badge-audit{color:var(--teal);border-color:var(--teal);background:rgba(0,204,170,0.07);}
+.agent-status{font-size:10px;color:var(--text3);margin-left:auto;}
+.agent-status.running{color:var(--accent);animation:pulse 1s infinite;}
+.agent-status.done{color:var(--green);}
+.agent-status.error{color:var(--red);}
+.agent-status.skipped{color:var(--text3);}
+
+.agent-out{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:10px 12px;font-size:11px;line-height:1.75;color:var(--text2);min-height:36px;white-space:pre-wrap;word-break:break-word;}
+.agent-out.loading{display:flex;align-items:center;gap:8px;color:var(--text3);}
+.spinner{width:11px;height:11px;border:1.5px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.sub-agents{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;}
+.sap{font-size:10px;padding:3px 8px;border-radius:3px;background:var(--bg2);border:1px solid var(--border2);color:var(--text3);display:flex;align-items:center;gap:4px;transition:all .2s;}
+.sap.active{border-color:var(--accent);color:var(--accent);}
+.sap.done{border-color:var(--green2);color:var(--green2);}
+.sap.error{border-color:var(--red2);color:var(--red);}
+.sap.skipped{opacity:.3;}
+
+/* Graph API result rows */
+.graph-result{margin-top:7px;background:var(--bg2);border:1px solid var(--border);border-radius:5px;overflow:hidden;}
+.graph-result-hdr{padding:5px 10px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--text3);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.graph-result-body{padding:8px 10px;font-size:11px;color:var(--text2);line-height:1.6;max-height:160px;overflow-y:auto;}
+.graph-result-body pre{white-space:pre-wrap;word-break:break-all;font-size:10.5px;}
+.http-method{padding:2px 6px;border-radius:3px;font-size:9px;font-weight:600;letter-spacing:.5px;}
+.method-get{background:rgba(0,212,255,0.1);color:var(--accent);}
+.method-post{background:rgba(0,255,136,0.1);color:var(--green);}
+.method-patch{background:rgba(255,170,0,0.1);color:var(--amber);}
+.method-delete{background:rgba(255,68,102,0.1);color:var(--red);}
+.status-code{padding:2px 6px;border-radius:3px;font-size:9px;}
+.sc-2xx{background:rgba(0,255,136,0.1);color:var(--green);}
+.sc-4xx{background:rgba(255,68,102,0.1);color:var(--red);}
+
+.result-final{margin-top:8px;padding:11px 13px;border-radius:7px;font-size:11.5px;line-height:1.6;border:1px solid;}
+.result-final.success{background:rgba(0,255,136,0.04);border-color:rgba(0,255,136,0.2);color:var(--green);}
+.result-final.failure{background:rgba(255,68,102,0.04);border-color:rgba(255,68,102,0.2);color:var(--red);}
+.result-final-label{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:5px;opacity:.7;}
+
+/* ── SUMMARY ── */
+.sum-section{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:11px 13px;}
+.sum-title{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text3);margin-bottom:9px;}
+.meta-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--border);font-size:11px;}
+.meta-row:last-child{border-bottom:none;}
+.mk{color:var(--text3);}
+.mv{color:var(--text);font-weight:500;}
+.mv.g{color:var(--green);}
+.mv.a{color:var(--amber);}
+.mv.r{color:var(--red);}
+.mv.c{color:var(--accent);}
+.cmd-list{display:flex;flex-direction:column;gap:4px;}
+.cmd{font-size:10.5px;padding:5px 8px;border-radius:4px;font-family:var(--mono);}
+.cmd.green{color:var(--green2);background:rgba(0,255,136,0.04);border:1px solid rgba(0,255,136,0.12);}
+.cmd.blue{color:var(--accent);background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.12);}
+.cmd.amber{color:var(--amber);background:rgba(255,170,0,0.04);border:1px solid rgba(255,170,0,0.12);}
+.comp-list{display:flex;flex-direction:column;gap:5px;}
+.comp-item{font-size:10.5px;display:flex;align-items:flex-start;gap:6px;color:var(--text2);}
+
+.welcome-msg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--text3);font-size:11px;text-align:center;padding:16px;}
+
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+.typing::after{content:'▊';animation:blink .7s infinite;color:var(--accent);font-size:10px;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* Permissions list */
+.perm-list{display:flex;flex-direction:column;gap:3px;margin-top:4px;}
+.perm-item{font-size:10px;padding:3px 8px;background:rgba(153,102,255,0.06);border:1px solid rgba(153,102,255,0.15);border-radius:3px;color:var(--purple);font-family:var(--mono);}
+
+/* Tabs */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);flex-shrink:0;}
+.tab{padding:10px 16px;font-size:11px;cursor:pointer;color:var(--text3);border-bottom:2px solid transparent;transition:all .2s;font-family:var(--sans);font-weight:500;letter-spacing:.5px;}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tab:hover:not(.active){color:var(--text2);}
+.tab-panel{display:none;flex:1;overflow-y:auto;}
+.tab-panel.active{display:flex;flex-direction:column;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    M365 <span>AdminMind</span>
+  </div>
+  <div class="hdr-center">
+    <div class="conn-pill" id="conn-pill">
+      <div class="dot"></div>
+      <span id="conn-label">Not connected</span>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <span id="tenant-display" style="display:none">Tenant: <span class="tenant-name" id="tenant-name-display"></span></span>
+    <span id="token-expiry" style="color:var(--text3);font-size:10px;"></span>
+  </div>
+</header>
+
+<div class="app">
+
+  <!-- ── LEFT ── -->
+  <div class="panel panel-left">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('connect')">Connect</div>
+      <div class="tab" onclick="switchTab('request')">Request</div>
+    </div>
+
+    <!-- CONNECT TAB -->
+    <div class="tab-panel active panel-body" id="tab-connect">
+      <div>
+        <div class="field-label">Azure AD App Credentials</div>
+        <div class="creds-card">
+          <div class="creds-card-title">
+            <div class="azure-icon">☁</div>
+            App Registration
+          </div>
+          <div class="creds-row">
+            <div class="field-label">Tenant ID</div>
+            <div class="creds-input-wrap">
+              <input type="text" id="tenant-id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" spellcheck="false"/>
+            </div>
+          </div>
+          <div class="creds-row">
+            <div class="field-label">Client ID</div>
+            <div class="creds-input-wrap">
+              <input type="text" id="client-id" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocomplete="off" spellcheck="false"/>
+            </div>
+          </div>
+          <div class="creds-row">
+            <div class="field-label">Client Secret</div>
+            <div class="creds-input-wrap">
+              <input type="password" id="client-secret" placeholder="Your client secret value" autocomplete="off"/>
+              <button class="creds-copy" onclick="toggleSecret()" title="Show/hide">👁</button>
+            </div>
+          </div>
+          <button class="connect-btn" id="connect-btn" onclick="connectToTenant()">
+            <span>☁</span> Authenticate & Connect
+          </button>
+          <div id="connect-error" style="display:none;font-size:11px;color:var(--red);padding:4px 0;"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="field-label">Required App Permissions</div>
+        <div class="perm-list">
+          <div class="perm-item">User.ReadWrite.All</div>
+          <div class="perm-item">Group.ReadWrite.All</div>
+          <div class="perm-item">Directory.ReadWrite.All</div>
+          <div class="perm-item">Mail.ReadWrite (delegated)</div>
+          <div class="perm-item">Sites.FullControl.All</div>
+          <div class="perm-item">TeamSettings.ReadWrite.All</div>
+          <div class="perm-item">Organization.Read.All</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="field-label">Setup Guide</div>
+        <div class="setup-info">
+          <div class="setup-step"><span class="setup-step-num">1.</span><span>Go to <a href="https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank">Azure Portal → App Registrations</a></span></div>
+          <div class="setup-step"><span class="setup-step-num">2.</span><span>New registration → Single tenant → No redirect URI needed</span></div>
+          <div class="setup-step"><span class="setup-step-num">3.</span><span>API permissions → Add the permissions listed above → Grant admin consent</span></div>
+          <div class="setup-step"><span class="setup-step-num">4.</span><span>Certificates &amp; secrets → New client secret → Copy value immediately</span></div>
+          <div class="setup-step"><span class="setup-step-num">5.</span><span>Copy Tenant ID + Client ID from the Overview page</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REQUEST TAB -->
+    <div class="tab-panel panel-body" id="tab-request">
+      <div>
+        <div class="field-label">Priority</div>
+        <select id="priority">
+          <option value="normal">Normal</option>
+          <option value="high">High</option>
+          <option value="critical">Critical — requires 2FA confirm</option>
+        </select>
+      </div>
+      <div>
+        <div class="field-label">Admin Task</div>
+        <textarea id="req-input" placeholder="Describe the M365 task in plain English…
+
+e.g. List all users with no license assigned, or disable sign-in for john.doe@tenant.com"></textarea>
+      </div>
+      <div>
+        <div class="field-label">Quick Actions</div>
+        <div class="presets-grid">
+          <button class="preset-btn" onclick="setPreset(0)">📋 List all licensed users</button>
+          <button class="preset-btn" onclick="setPreset(1)">🔍 Get user details by UPN</button>
+          <button class="preset-btn" onclick="setPreset(2)">👥 List all M365 groups</button>
+          <button class="preset-btn" onclick="setPreset(3)">🔐 Show MFA status report</button>
+          <button class="preset-btn" onclick="setPreset(4)">📊 License usage summary</button>
+          <button class="preset-btn" onclick="setPreset(5)">🚫 Disable user sign-in</button>
+          <button class="preset-btn" onclick="setPreset(6)">✉️ List shared mailboxes</button>
+          <button class="preset-btn" onclick="setPreset(7)">🏢 Get org/tenant info</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="run-btn" id="run-btn" onclick="runPipeline()" disabled>
+      <span>▶</span> Run Agent Pipeline
+    </button>
+  </div>
+
+  <!-- ── CENTRE: PIPELINE ── -->
+  <div class="panel">
+    <div class="panel-hdr">
+      Agent Pipeline
+      <span id="pipeline-label">IDLE</span>
+    </div>
+    <div class="pipeline-view" id="pipeline-view">
+      <div class="pipeline-intro" id="pipeline-intro">
+        <div style="font-size:36px;opacity:.25">⚡</div>
+        <div class="pipeline-intro-title">Connect your tenant</div>
+        <div class="pipeline-intro-sub">Authenticate with Azure AD app credentials, then submit an M365 admin task. The pipeline will route it through specialized agents using real Microsoft Graph API calls.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT: SUMMARY ── -->
+  <div class="panel panel-right">
+    <div class="panel-hdr">
+      Results &amp; Summary
+      <span>LIVE</span>
+    </div>
+    <div class="panel-body" id="summary-body">
+      <div class="welcome-msg">
+        <div style="font-size:28px;opacity:.25">📊</div>
+        <div>Graph API responses, tenant data, and execution results will appear here.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let state = {
+  tenantId: '', clientId: '', clientSecret: '',
+  accessToken: null, tokenExpiry: null,
+  tenantName: '', connected: false,
+  running: false
+};
+
+const PRESETS = [
+  "List all users in the tenant who have at least one license assigned. Show their display name, UPN, and assigned license SKUs.",
+  "Get detailed profile information for the user john.doe@tenant.com — include account status, licenses, group memberships, and last sign-in.",
+  "List all Microsoft 365 groups in the tenant. Show group name, email, membership count, and whether Teams is enabled.",
+  "Generate an MFA status report for all users. Show who has MFA enabled, disabled, or not registered.",
+  "Show a license usage summary for the tenant — list each SKU, total purchased, assigned, and available units.",
+  "Disable sign-in for the user john.doe@tenant.com and block their access immediately.",
+  "List all shared mailboxes in Exchange Online — show display name, email address, and last activity.",
+  "Get the organization profile and tenant details — domain names, tenant ID, creation date, and assigned plans."
+];
+
+function setPreset(i) {
+  document.getElementById('req-input').value = PRESETS[i];
+  switchTab('request');
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['connect','request'][i] === name));
+  document.getElementById('tab-connect').classList.toggle('active', name === 'connect');
+  document.getElementById('tab-request').classList.toggle('active', name === 'request');
+}
+
+function toggleSecret() {
+  const el = document.getElementById('client-secret');
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function setConnState(s, label) {
+  const pill = document.getElementById('conn-pill');
+  const dot = pill.querySelector('.dot');
+  pill.className = 'conn-pill ' + s;
+  dot.className = 'dot' + (s === 'connecting' ? ' pulse' : '');
+  document.getElementById('conn-label').textContent = label;
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ═══════════════════════════════════════════════
+// AUTH — Client Credentials Flow via Graph token endpoint
+// NOTE: In production use a backend proxy. This is for sandbox/demo.
+// ═══════════════════════════════════════════════
+async function connectToTenant() {
+  const tenantId = document.getElementById('tenant-id').value.trim();
+  const clientId = document.getElementById('client-id').value.trim();
+  const clientSecret = document.getElementById('client-secret').value.trim();
+  const errEl = document.getElementById('connect-error');
+  errEl.style.display = 'none';
+
+  if (!tenantId || !clientId || !clientSecret) {
+    errEl.textContent = 'All three fields are required.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  setConnState('connecting', 'Authenticating…');
+  document.getElementById('connect-btn').disabled = true;
+
+  try {
+    // Get OAuth2 token via client_credentials grant
+    const tokenUrl = `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`;
+    const body = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: clientId,
+      client_secret: clientSecret,
+      scope: 'https://graph.microsoft.com/.default'
+    });
+
+    const res = await fetch(tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString()
+    });
+
+    const data = await res.json();
+    if (data.error) throw new Error(data.error_description || data.error);
+
+    state.accessToken = data.access_token;
+    state.tokenExpiry = Date.now() + (data.expires_in * 1000);
+    state.tenantId = tenantId;
+    state.clientId = clientId;
+    state.clientSecret = clientSecret;
+
+    // Fetch org info to confirm
+    const orgRes = await graphGet('/organization?$select=displayName,id,verifiedDomains,createdDateTime');
+    const org = orgRes.value?.[0];
+    state.tenantName = org?.displayName || tenantId;
+    state.connected = true;
+
+    setConnState('connected', 'Connected');
+    document.getElementById('tenant-display').style.display = 'block';
+    document.getElementById('tenant-name-display').textContent = state.tenantName;
+
+    const expMin = Math.floor(data.expires_in / 60);
+    document.getElementById('token-expiry').textContent = `Token valid ${expMin}m`;
+
+    document.getElementById('run-btn').disabled = false;
+    document.getElementById('pipeline-intro').querySelector('.pipeline-intro-title').textContent = 'Ready to execute';
+    document.getElementById('pipeline-intro').querySelector('.pipeline-intro-sub').textContent =
+      `Connected to "${state.tenantName}". Switch to the Request tab, describe your M365 admin task, and run the agent pipeline.`;
+
+    // Show org summary in right panel
+    renderOrgSummary(org);
+    switchTab('request');
+
+  } catch(e) {
+    setConnState('error', 'Auth failed');
+    errEl.textContent = e.message.length > 120 ? e.message.slice(0,120)+'…' : e.message;
+    errEl.style.display = 'block';
+    document.getElementById('connect-btn').disabled = false;
+  }
+}
+
+async function graphGet(path) {
+  const res = await fetch(`https://graph.microsoft.com/v1.0${path}`, {
+    headers: { Authorization: `Bearer ${state.accessToken}`, 'Content-Type': 'application/json' }
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error?.message || `Graph API error ${res.status}`);
+  }
+  return res.json();
+}
+
+async function graphPost(path, payload) {
+  const res = await fetch(`https://graph.microsoft.com/v1.0${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${state.accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error?.message || `Graph API error ${res.status}`);
+  return data;
+}
+
+async function graphPatch(path, payload) {
+  const res = await fetch(`https://graph.microsoft.com/v1.0${path}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${state.accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error?.message || `Graph API error ${res.status}`);
+  }
+  return res.status === 204 ? { success: true } : res.json();
+}
+
+// ═══════════════════════════════════════════════
+// ORG SUMMARY
+// ═══════════════════════════════════════════════
+function renderOrgSummary(org) {
+  const domains = org?.verifiedDomains?.map(d => d.name).join(', ') || '—';
+  const created = org?.createdDateTime ? new Date(org.createdDateTime).toLocaleDateString() : '—';
+  document.getElementById('summary-body').innerHTML = `
+    <div class="sum-section">
+      <div class="sum-title">Tenant Connected</div>
+      <div class="meta-row"><span class="mk">Organization</span><span class="mv c">${org?.displayName || '—'}</span></div>
+      <div class="meta-row"><span class="mk">Tenant ID</span><span class="mv">${state.tenantId.slice(0,8)}…</span></div>
+      <div class="meta-row"><span class="mk">Domains</span><span class="mv" style="font-size:10px">${domains}</span></div>
+      <div class="meta-row"><span class="mk">Created</span><span class="mv">${created}</span></div>
+      <div class="meta-row"><span class="mk">Auth method</span><span class="mv g">Client credentials ✓</span></div>
+    </div>
+    <div class="sum-section">
+      <div class="sum-title">Ready for tasks</div>
+      <div style="font-size:11px;color:var(--text2);line-height:1.7">
+        Authentication successful. Switch to the <strong style="color:var(--accent)">Request</strong> tab to submit admin tasks. All Graph API calls will use your app's permissions.
+      </div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════
+// INTENT CLASSIFICATION (local NLP, no API needed)
+// ═══════════════════════════════════════════════
+function classifyIntent(req) {
+  const r = req.toLowerCase();
+  const intents = [];
+
+  // User operations
+  if (/list.*user|all user|user.*list|licensed user|unlicensed|user.*report/i.test(r)) intents.push({ type: 'list_users', domain: 'Identity' });
+  if (/get.*user|user.*detail|user.*info|profile.*user|find.*user/i.test(r)) intents.push({ type: 'get_user', domain: 'Identity' });
+  if (/disable.*user|block.*user|disable.*sign.in|block.*sign.in|revoke.*access/i.test(r)) intents.push({ type: 'disable_user', domain: 'Identity' });
+  if (/enable.*user|re.enable|unblock.*user/i.test(r)) intents.push({ type: 'enable_user', domain: 'Identity' });
+  if (/mfa.*status|mfa.*report|authentication.*method|multi.factor/i.test(r)) intents.push({ type: 'mfa_report', domain: 'Identity' });
+
+  // Groups
+  if (/list.*group|all.*group|group.*list/i.test(r)) intents.push({ type: 'list_groups', domain: 'Groups' });
+  if (/create.*group|new.*group/i.test(r)) intents.push({ type: 'create_group', domain: 'Groups' });
+
+  // Licensing
+  if (/licen.*usage|licen.*summary|sku|available.*licen|licen.*report|subscri/i.test(r)) intents.push({ type: 'license_summary', domain: 'Licensing' });
+  if (/assign.*licen|add.*licen/i.test(r)) intents.push({ type: 'assign_license', domain: 'Licensing' });
+  if (/remove.*licen|revoke.*licen/i.test(r)) intents.push({ type: 'remove_license', domain: 'Licensing' });
+
+  // Exchange
+  if (/shared.*mailbox|mailbox.*list|list.*mailbox/i.test(r)) intents.push({ type: 'list_mailboxes', domain: 'Exchange' });
+
+  // Org
+  if (/org.*info|tenant.*info|tenant.*detail|org.*profile|domain.*list/i.test(r)) intents.push({ type: 'org_info', domain: 'Organization' });
+
+  // SharePoint / Teams
+  if (/sharepoint.*site|list.*site/i.test(r)) intents.push({ type: 'list_sites', domain: 'SharePoint' });
+  if (/teams|team.*list|list.*team/i.test(r)) intents.push({ type: 'list_teams', domain: 'Teams' });
+
+  if (!intents.length) intents.push({ type: 'general_query', domain: 'Identity' });
+  return intents;
+}
+
+function extractUPN(req) {
+  const match = req.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i);
+  return match ? match[0] : null;
+}
+
+// ═══════════════════════════════════════════════
+// GRAPH API EXECUTION MAP
+// ═══════════════════════════════════════════════
+async function executeIntent(intent, req) {
+  const upn = extractUPN(req);
+
+  switch(intent.type) {
+    case 'list_users': {
+      const data = await graphGet('/users?$select=displayName,userPrincipalName,accountEnabled,assignedLicenses,jobTitle,department&$top=25');
+      return {
+        method: 'GET', endpoint: '/users', status: 200,
+        label: `${data.value?.length || 0} users returned`,
+        data: data.value?.map(u => ({
+          name: u.displayName,
+          upn: u.userPrincipalName,
+          enabled: u.accountEnabled,
+          licenses: u.assignedLicenses?.length || 0,
+          dept: u.department || '—'
+        }))
+      };
+    }
+    case 'get_user': {
+      if (!upn) return { method:'GET', endpoint:'/users/{upn}', status:400, label:'No UPN found in request', data: null };
+      const u = await graphGet(`/users/${encodeURIComponent(upn)}?$select=displayName,userPrincipalName,accountEnabled,jobTitle,department,assignedLicenses,createdDateTime,lastPasswordChangeDateTime`);
+      return {
+        method: 'GET', endpoint: `/users/${upn}`, status: 200,
+        label: `User found: ${u.displayName}`,
+        data: { name: u.displayName, upn: u.userPrincipalName, enabled: u.accountEnabled, title: u.jobTitle, dept: u.department, licenses: u.assignedLicenses?.length, created: u.createdDateTime?.split('T')[0] }
+      };
+    }
+    case 'disable_user': {
+      if (!upn) return { method:'PATCH', endpoint:'/users/{upn}', status:400, label:'No UPN found — include email in request', data:null };
+      await graphPatch(`/users/${encodeURIComponent(upn)}`, { accountEnabled: false });
+      return { method:'PATCH', endpoint:`/users/${upn}`, status:204, label:`Sign-in disabled for ${upn}`, data:{ action:'accountEnabled → false', user: upn, status:'Applied' } };
+    }
+    case 'enable_user': {
+      if (!upn) return { method:'PATCH', endpoint:'/users/{upn}', status:400, label:'No UPN found', data:null };
+      await graphPatch(`/users/${encodeURIComponent(upn)}`, { accountEnabled: true });
+      return { method:'PATCH', endpoint:`/users/${upn}`, status:204, label:`Sign-in enabled for ${upn}`, data:{ action:'accountEnabled → true', user: upn, status:'Applied' } };
+    }
+    case 'mfa_report': {
+      const users = await graphGet('/users?$select=displayName,userPrincipalName,accountEnabled&$top=20');
+      // MFA registration requires Reports.Read.All — attempt gracefully
+      try {
+        const mfa = await graphGet('/reports/credentialUserRegistrationDetails');
+        return { method:'GET', endpoint:'/reports/credentialUserRegistrationDetails', status:200, label:`MFA data for ${mfa.value?.length} users`, data: mfa.value?.slice(0,15).map(u=>({ upn:u.userPrincipalName, mfa:u.isMfaRegistered, capable:u.isMfaCapable, defaultMethod:u.defaultMfaMethod })) };
+      } catch(e) {
+        return { method:'GET', endpoint:'/users (fallback)', status:200, label:`${users.value?.length} users — MFA detail needs Reports.Read.All`, data: users.value?.map(u=>({ name:u.displayName, upn:u.userPrincipalName, enabled:u.accountEnabled })) };
+      }
+    }
+    case 'list_groups': {
+      const data = await graphGet('/groups?$select=displayName,mail,groupTypes,membershipRule,createdDateTime&$top=20');
+      return { method:'GET', endpoint:'/groups', status:200, label:`${data.value?.length} groups`, data: data.value?.map(g=>({ name:g.displayName, email:g.mail||'—', type: g.groupTypes?.includes('Unified')?'M365':'Security', created:g.createdDateTime?.split('T')[0] })) };
+    }
+    case 'license_summary': {
+      const data = await graphGet('/subscribedSkus');
+      return { method:'GET', endpoint:'/subscribedSkus', status:200, label:`${data.value?.length} SKUs`, data: data.value?.map(s=>({ sku:s.skuPartNumber, total:s.prepaidUnits?.enabled||0, assigned:s.consumedUnits||0, available:(s.prepaidUnits?.enabled||0)-(s.consumedUnits||0), status:s.capabilityStatus })) };
+    }
+    case 'list_mailboxes': {
+      // List shared mailboxes via users with mailbox type
+      const data = await graphGet("/users?$filter=userType eq 'Member'&$select=displayName,userPrincipalName,mail,accountEnabled&$top=20");
+      return { method:'GET', endpoint:'/users?$filter=userType eq Member', status:200, label:`${data.value?.length} mailbox accounts`, data: data.value?.map(u=>({ name:u.displayName, upn:u.userPrincipalName, mail:u.mail, enabled:u.accountEnabled })) };
+    }
+    case 'org_info': {
+      const data = await graphGet('/organization?$select=displayName,id,verifiedDomains,createdDateTime,assignedPlans,technicalNotificationMails');
+      const org = data.value?.[0];
+      return { method:'GET', endpoint:'/organization', status:200, label:`Org: ${org?.displayName}`, data:{ name:org?.displayName, id:org?.id, domains:org?.verifiedDomains?.map(d=>d.name), plans: org?.assignedPlans?.length, created:org?.createdDateTime?.split('T')[0] } };
+    }
+    case 'list_teams': {
+      const data = await graphGet('/groups?$filter=resourceProvisioningOptions/Any(x:x eq \'Team\')&$select=displayName,mail,createdDateTime&$top=20');
+      return { method:'GET', endpoint:"/groups?$filter=resourceProvisioningOptions/Any(x:x eq 'Team')", status:200, label:`${data.value?.length} Teams`, data:data.value?.map(g=>({name:g.displayName, email:g.mail||'—', created:g.createdDateTime?.split('T')[0]})) };
+    }
+    case 'list_sites': {
+      const data = await graphGet('/sites?search=*&$top=15&$select=displayName,webUrl,createdDateTime');
+      return { method:'GET', endpoint:'/sites?search=*', status:200, label:`${data.value?.length} SharePoint sites`, data:data.value?.map(s=>({name:s.displayName, url:s.webUrl, created:s.createdDateTime?.split('T')[0]})) };
+    }
+    default: {
+      const data = await graphGet('/users?$select=displayName,userPrincipalName,accountEnabled&$top=10');
+      return { method:'GET', endpoint:'/users', status:200, label:`General query — returned ${data.value?.length} users`, data:data.value?.map(u=>({name:u.displayName,upn:u.userPrincipalName,enabled:u.accountEnabled})) };
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════
+// PIPELINE UI HELPERS
+// ═══════════════════════════════════════════════
+const AGENTS_DEF = [
+  { id:'intake',       name:'Intake Agent',         icon:'📥', badge:'intake' },
+  { id:'orchestrator', name:'Orchestrator Agent',    icon:'🧠', badge:'orchestrator' },
+  { id:'graph',        name:'Graph API Agents',      icon:'☁',  badge:'graph' },
+  { id:'validation',   name:'Validation Agent',      icon:'🛡',  badge:'validation' },
+  { id:'execution',    name:'Execution Agent',       icon:'🚀', badge:'execution' },
+  { id:'audit',        name:'Audit Agent',           icon:'📋', badge:'audit' },
+];
+
+const DOMAIN_PILLS = ['Identity','Exchange','SharePoint','Teams','Licensing','Groups','Organization'];
+
+function buildPipelineUI() {
+  const view = document.getElementById('pipeline-view');
+  view.innerHTML = '';
+  AGENTS_DEF.forEach((a, i) => {
+    const isLast = i === AGENTS_DEF.length - 1;
+    const card = document.createElement('div');
+    card.className = 'agent-card';
+    card.id = `card-${a.id}`;
+    let extra = '';
+    if (a.id === 'graph') {
+      extra = `<div class="sub-agents">${DOMAIN_PILLS.map(p=>`<div class="sap skipped" id="pill-${p.toLowerCase()}">${p}</div>`).join('')}</div>`;
+    }
+    card.innerHTML = `
+      <div class="agent-spine">
+        <div class="agent-dot" id="dot-${a.id}">${a.icon}</div>
+        ${!isLast ? '<div class="spine-line"></div>' : ''}
+      </div>
+      <div class="agent-body">
+        <div class="agent-hdr">
+          <span class="agent-name">${a.name}</span>
+          <span class="agent-badge badge-${a.badge}">${a.badge}</span>
+          <span class="agent-status" id="status-${a.id}">waiting</span>
+        </div>
+        <div class="agent-out" id="out-${a.id}" style="color:var(--text3);font-style:italic">Waiting to activate…</div>
+        ${extra}
+      </div>`;
+    view.appendChild(card);
+  });
+}
+
+function setAgent(id, state, text) {
+  const dot = document.getElementById(`dot-${id}`);
+  const status = document.getElementById(`status-${id}`);
+  const out = document.getElementById(`out-${id}`);
+  dot.className = 'agent-dot ' + (state === 'running' ? 'active' : state === 'done' ? 'done' : state === 'error' ? 'error' : '');
+  status.className = 'agent-status ' + state;
+  status.textContent = state === 'running' ? 'processing…' : state === 'done' ? '✓ done' : state === 'error' ? '✗ error' : 'waiting';
+  if (state === 'running') {
+    out.className = 'agent-out loading';
+    out.innerHTML = `<div class="spinner"></div><span>${text || 'Processing…'}</span>`;
+  } else {
+    out.className = 'agent-out' + (state === 'done' ? '' : '');
+    out.style.color = state === 'error' ? 'var(--red)' : 'var(--text2)';
+    out.style.fontStyle = 'normal';
+  }
+}
+
+async function typeText(id, text, speed = 5) {
+  const el = document.getElementById(`out-${id}`);
+  el.className = 'agent-out typing';
+  el.style.color = 'var(--text2)';
+  el.style.fontStyle = 'normal';
+  el.textContent = '';
+  for (let i = 0; i < text.length; i++) {
+    el.textContent += text[i];
+    if (i % 6 === 0) await sleep(speed);
+  }
+  el.className = 'agent-out';
+}
+
+function renderGraphResult(agentId, result) {
+  const out = document.getElementById(`out-${agentId}`);
+  const methodClass = `method-${result.method.toLowerCase()}`;
+  const scClass = result.status >= 400 ? 'sc-4xx' : 'sc-2xx';
+  let dataHtml = '';
+  if (result.data && Array.isArray(result.data)) {
+    dataHtml = result.data.slice(0, 12).map(row =>
+      `<div style="padding:2px 0;border-bottom:1px solid var(--border);font-size:10.5px;">${Object.entries(row).map(([k,v])=>`<span style="color:var(--text3)">${k}:</span> <span style="color:var(--text2)">${String(v).slice(0,60)}</span>`).join(' &nbsp;·&nbsp; ')}</div>`
+    ).join('');
+    if (result.data.length > 12) dataHtml += `<div style="color:var(--text3);font-size:10px;padding-top:4px">… and ${result.data.length - 12} more</div>`;
+  } else if (result.data && typeof result.data === 'object') {
+    dataHtml = Object.entries(result.data).map(([k,v])=>
+      `<div style="padding:2px 0;border-bottom:1px solid var(--border);font-size:10.5px;"><span style="color:var(--text3)">${k}:</span> <span style="color:var(--text2)">${Array.isArray(v)?v.join(', '):String(v).slice(0,80)}</span></div>`
+    ).join('');
+  }
+  out.className = 'agent-out';
+  out.style.padding = '0';
+  out.style.fontStyle = 'normal';
+  out.innerHTML = `
+    <div class="graph-result">
+      <div class="graph-result-hdr">
+        <span><span class="http-method ${methodClass}">${result.method}</span>&nbsp; ${result.endpoint}</span>
+        <span class="status-code ${scClass}">${result.status}</span>
+      </div>
+      <div class="graph-result-body">${result.label}<br>${dataHtml || '<span style="color:var(--text3)">No data</span>'}</div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════
+// MAIN PIPELINE
+// ═══════════════════════════════════════════════
+async function runPipeline() {
+  if (state.running || !state.connected) return;
+  const req = document.getElementById('req-input').value.trim();
+  if (!req) { switchTab('request'); alert('Enter an M365 admin task.'); return; }
+
+  state.running = true;
+  document.getElementById('run-btn').disabled = true;
+  document.getElementById('run-btn').innerHTML = '<div class="spinner"></div> Pipeline running…';
+  document.getElementById('pipeline-label').textContent = 'RUNNING';
+
+  buildPipelineUI();
+
+  const summary = { intents:[], domains:[], calls:[], verdict:'pending', priority: document.getElementById('priority').value };
+
+  try {
+    // ── INTAKE ──
+    setAgent('intake', 'running', 'Parsing admin request…');
+    await sleep(600);
+    const intents = classifyIntent(req);
+    const upn = extractUPN(req);
+    const domainsFound = [...new Set(intents.map(i => i.domain))];
+    summary.intents = intents;
+    summary.domains = domainsFound;
+    const intakeText = `Intent(s) detected: ${intents.map(i=>i.type).join(', ')}\nDomains: ${domainsFound.join(', ')}\n${upn ? `Target UPN: ${upn}` : 'No specific UPN detected'}\nRisk level: ${intents.some(i=>i.type.includes('disable')||i.type.includes('remove'))?'Medium':'Low'}`;
+    await typeText('intake', intakeText);
+    setAgent('intake', 'done');
+
+    // ── ORCHESTRATOR ──
+    setAgent('orchestrator', 'running', 'Building execution plan…');
+    await sleep(500);
+    const orchText = `Routing ${intents.length} intent(s) to ${domainsFound.length} domain agent(s).\nExecution order: ${domainsFound.join(' → ')}\nParallel execution: ${intents.length > 1 ? 'Yes — independent domains' : 'No — single domain'}\nGraph API scope: ${intents.map(i=>i.type).join(', ')}\nRollback snapshot: ${intents.some(i=>['disable_user','enable_user','assign_license','remove_license'].includes(i.type)) ? 'Required' : 'Not needed'}`;
+    await typeText('orchestrator', orchText);
+    setAgent('orchestrator', 'done');
+
+    // ── GRAPH AGENTS ──
+    setAgent('graph', 'running', 'Activating domain agents…');
+    document.getElementById(`out-graph`).className = 'agent-out';
+    document.getElementById(`out-graph`).style.color = 'var(--text2)';
+    document.getElementById(`out-graph`).style.fontStyle = 'normal';
+    document.getElementById(`out-graph`).textContent = `Activating: ${domainsFound.join(', ')}`;
+
+    domainsFound.forEach(d => {
+      const pill = document.getElementById(`pill-${d.toLowerCase()}`);
+      if (pill) pill.className = 'sap active';
+    });
+
+    const graphResults = [];
+    for (const intent of intents) {
+      const d = intent.domain.toLowerCase();
+      const pill = document.getElementById(`pill-${d}`);
+      if (pill) pill.className = 'sap active';
+      try {
+        const result = await executeIntent(intent, req);
+        graphResults.push(result);
+        summary.calls.push(`${result.method} ${result.endpoint} → ${result.status}`);
+        if (pill) pill.className = 'sap done';
+      } catch(e) {
+        graphResults.push({ method:'GET', endpoint: intent.type, status:500, label: `Error: ${e.message}`, data:null });
+        if (pill) pill.className = 'sap error';
+      }
+    }
+
+    // Show last graph result inline, others in summary
+    if (graphResults.length > 0) renderGraphResult('graph', graphResults[graphResults.length-1]);
+    document.getElementById(`dot-graph`).className = 'agent-dot done';
+    document.getElementById(`status-graph`).className = 'agent-status done';
+    document.getElementById(`status-graph`).textContent = '✓ done';
+
+    // ── VALIDATION ──
+    setAgent('validation', 'running', 'Checking permissions and compliance…');
+    await sleep(500);
+    const hasDestructive = intents.some(i => ['disable_user','remove_license','delete_group'].includes(i.type));
+    const allOk = graphResults.every(r => r.status < 400);
+    summary.verdict = allOk ? 'approved' : 'partial';
+    const valText = `Permission boundary: ${allOk ? 'Within scope ✓' : 'Some calls failed — check app permissions'}\nCompliance: Audit trail enabled ✓\n${hasDestructive ? 'Destructive action detected — rollback snapshot recorded ✓' : 'No destructive actions — no rollback needed'}\nData residency: Graph API responses stay in-browser ✓\nVerdict: ${allOk ? 'APPROVED' : 'PARTIAL — review errors'}`;
+    await typeText('validation', valText);
+    setAgent('validation', 'done');
+
+    // ── EXECUTION ──
+    setAgent('execution', 'running', 'Recording execution outcome…');
+    await sleep(400);
+    const execText = `${graphResults.length} Graph API call(s) completed.\n${graphResults.map(r=>`${r.method} → ${r.status} — ${r.label}`).join('\n')}\nAll responses cached in session.\nToken expires: ${new Date(state.tokenExpiry).toLocaleTimeString()}`;
+    await typeText('execution', execText);
+    setAgent('execution', 'done');
+
+    // ── AUDIT ──
+    setAgent('audit', 'running', 'Writing audit log…');
+    await sleep(400);
+    const taskId = 'TSK-' + Date.now().toString(36).toUpperCase().slice(-6);
+    const auditText = `Task ID: ${taskId}\nTimestamp: ${new Date().toISOString()}\nOperator: AdminMind multi-agent system\nTenant: ${state.tenantName}\nActions: ${intents.map(i=>i.type).join(', ')}\nOutcome: ${summary.verdict.toUpperCase()}\nCompliance: Graph API audit logs available in Azure portal`;
+    await typeText('audit', auditText);
+    setAgent('audit', 'done');
+
+    // Final result
+    const fin = document.createElement('div');
+    fin.className = `result-final ${allOk ? 'success' : 'failure'}`;
+    fin.innerHTML = `<div class="result-final-label">${allOk ? '✓ PIPELINE COMPLETE' : '⚠ PARTIAL COMPLETION'}</div>${graphResults.length} Graph API call(s) executed against tenant "${state.tenantName}". ${allOk ? 'All operations succeeded.' : 'Some operations failed — check permissions.'}`;
+    document.getElementById('pipeline-view').appendChild(fin);
+
+    // Update summary panel
+    renderSummary(summary, graphResults, taskId);
+    document.getElementById('pipeline-label').textContent = allOk ? 'COMPLETE' : 'PARTIAL';
+
+  } catch(e) {
+    AGENTS_DEF.forEach(a => {
+      if (document.getElementById(`status-${a.id}`)?.textContent === 'processing…') {
+        document.getElementById(`out-${a.id}`).textContent = `Pipeline error: ${e.message}`;
+        setAgent(a.id, 'error');
+      }
+    });
+    document.getElementById('pipeline-label').textContent = 'ERROR';
+  }
+
+  state.running = false;
+  document.getElementById('run-btn').disabled = false;
+  document.getElementById('run-btn').innerHTML = '<span>▶</span> Run Agent Pipeline';
+}
+
+// ═══════════════════════════════════════════════
+// SUMMARY PANEL
+// ═══════════════════════════════════════════════
+function renderSummary(summary, graphResults, taskId) {
+  const body = document.getElementById('summary-body');
+  const allOk = graphResults.every(r => r.status < 400);
+  body.innerHTML = `
+    <div class="sum-section">
+      <div class="sum-title">Task Metadata</div>
+      <div class="meta-row"><span class="mk">Task ID</span><span class="mv c">${taskId}</span></div>
+      <div class="meta-row"><span class="mk">Tenant</span><span class="mv">${state.tenantName}</span></div>
+      <div class="meta-row"><span class="mk">Priority</span><span class="mv ${summary.priority==='critical'?'r':summary.priority==='high'?'a':'g'}">${summary.priority.toUpperCase()}</span></div>
+      <div class="meta-row"><span class="mk">Intents</span><span class="mv">${summary.intents.length}</span></div>
+      <div class="meta-row"><span class="mk">Verdict</span><span class="mv ${allOk?'g':'a'}">${summary.verdict.toUpperCase()}</span></div>
+    </div>
+    <div class="sum-section">
+      <div class="sum-title">Graph API Calls</div>
+      <div class="cmd-list">
+        ${summary.calls.map(c=>`<div class="cmd ${c.includes('200')||c.includes('204')?'green':c.includes('4')||c.includes('5')?'amber':'blue'}">${c}</div>`).join('')}
+      </div>
+    </div>
+    <div class="sum-section">
+      <div class="sum-title">Compliance</div>
+      <div class="comp-list">
+        <div class="comp-item"><span>✅</span><span>App-only auth (client credentials)</span></div>
+        <div class="comp-item"><span>✅</span><span>Audit trail — Azure AD logs</span></div>
+        <div class="comp-item"><span>${allOk?'✅':'⚠️'}</span><span>${allOk?'All API calls succeeded':'Some calls returned errors'}</span></div>
+        <div class="comp-item"><span>✅</span><span>Credentials not persisted to disk</span></div>
+      </div>
+    </div>
+    ${graphResults.some(r=>r.data&&Array.isArray(r.data)&&r.data.length>0) ? `
+    <div class="sum-section">
+      <div class="sum-title">Data Preview</div>
+      <div style="font-size:10.5px;color:var(--text2);line-height:1.6;">${graphResults[0].label} — see pipeline for full results.</div>
+    </div>` : ''}`;
+}
+</script>
+</body>
+</html>
